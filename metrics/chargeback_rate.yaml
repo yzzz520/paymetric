@@ -1,0 +1,38 @@
+metric: chargeback_rate
+title: 拒付率
+domain: risk
+definition: 发生拒付的成功支付笔数 / 成功支付笔数
+synonyms:
+  - 拒付率
+  - 拒付比例
+  - chargeback rate
+  - 退back率
+  - 争议率
+grain:
+  - country
+  - channel
+  - card_scheme
+  - merchant_id
+  - risk_level
+  - amount_bucket
+  - industry
+source: v_sem_payment
+time_column: event_date
+filters:
+  exclude:
+    - "is_internal = 1"
+    - "channel <> 'card'"
+kind: ratio
+numerator: "SUM(is_chargeback)"
+denominator: "SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)"
+unit: ratio
+value_format: "0.000000"
+owner: risk-payment
+version: 2
+changelog:
+  - version: 1
+    date: "2026-09-28"
+    note: 首版
+  - version: 2
+    date: "2026-11-08"
+    note: 拒付只发生在卡组织渠道，过滤非卡渠道避免分母虚高

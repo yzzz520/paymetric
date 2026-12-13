@@ -1,0 +1,36 @@
+metric: refund_rate
+title: 退款率
+domain: after_sales
+definition: 产生退款的成功支付笔数 / 成功支付笔数
+synonyms:
+  - 退款率
+  - 退货率
+  - refund rate
+  - 退单率
+grain:
+  - country
+  - channel
+  - channel_type
+  - card_scheme
+  - merchant_id
+  - industry
+  - amount_bucket
+source: v_sem_payment
+time_column: event_date
+filters:
+  exclude:
+    - "is_internal = 1"
+kind: ratio
+numerator: "SUM(has_refund)"
+denominator: "SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)"
+unit: ratio
+value_format: "0.0000"
+owner: data-aftersales
+version: 2
+changelog:
+  - version: 1
+    date: "2026-09-25"
+    note: 首版，分母用全部尝试
+  - version: 2
+    date: "2026-11-12"
+    note: 分母改为成功支付笔数（未成功的交易不可能退款）

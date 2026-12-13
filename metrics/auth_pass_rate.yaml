@@ -1,0 +1,38 @@
+metric: auth_pass_rate
+title: 授权通过率
+domain: payment
+definition: 非授权类拒付的尝试数 / 支付尝试总数（授权环节口径，剔除发卡行/3DS 拒绝）
+synonyms:
+  - 授权通过率
+  - 授权成功率
+  - auth pass rate
+  - authorization rate
+  - 授权率
+grain:
+  - country
+  - channel
+  - card_scheme
+  - merchant_id
+  - region
+source: v_sem_payment
+time_column: event_date
+filters:
+  exclude:
+    - "is_internal = 1"
+kind: ratio
+numerator: >-
+  SUM(CASE WHEN fail_reason IS NULL
+            OR fail_reason NOT IN ('AUTH_DECLINED', 'DO_NOT_HONOR', '3DS_FAILED')
+           THEN 1 ELSE 0 END)
+denominator: "COUNT(*)"
+unit: ratio
+value_format: "0.0000"
+owner: risk-payment
+version: 2
+changelog:
+  - version: 1
+    date: "2026-09-18"
+    note: 首版，按 fail_reason 白名单计算
+  - version: 2
+    date: "2026-11-05"
+    note: 补入 DO_NOT_HONOR（风控口径要求），把发卡行拒付从授权失败中剔除

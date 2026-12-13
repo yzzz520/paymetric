@@ -1,0 +1,45 @@
+metric: pay_success_rate
+title: 支付成功率
+domain: payment
+definition: 成功支付尝试数 / 支付尝试总数（排除内部测试商户）
+synonyms:
+  - 支付成功率
+  - 成功率
+  - 支付通过率
+  - 通过率
+  - success rate
+  - pay success rate
+  - authorization success
+grain:
+  - country
+  - region
+  - risk_level
+  - channel
+  - channel_type
+  - card_scheme
+  - amount_bucket
+  - merchant_id
+  - industry
+source: v_sem_payment
+time_column: event_date
+filters:
+  exclude:
+    - "is_internal = 1"
+    - "merchant_id LIKE 'TEST%'"
+kind: ratio
+numerator: "SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)"
+denominator: "COUNT(*)"
+unit: ratio
+value_format: "0.0000"
+owner: data-payment
+version: 3
+changelog:
+  - version: 1
+    date: "2026-09-15"
+    note: 首版，分子含 PENDING
+  - version: 2
+    date: "2026-10-20"
+    note: 排除内部测试商户，与财务口径对齐
+  - version: 3
+    date: "2026-11-28"
+    note: 明确 PENDING 计入分母（对客口径），分母不变但补文档

@@ -1,0 +1,88 @@
+"""Natural-language to SQL pipeline: retrieve -> plan -> validate -> execute -> evaluate."""
+
+from .executor import (
+    ERROR,
+    OK,
+    REJECTED,
+    NLQueryEngine,
+    NLResult,
+    StageTrace,
+    ask,
+    detect_anchor,
+)
+from .evaluator import (
+    CaseOutcome,
+    Evaluator,
+    PathResult,
+    SchemaStuffedBaseline,
+    render_markdown,
+    rows_equal,
+    run_eval,
+    window_for,
+)
+from .planner import (
+    INTENTS,
+    Plan,
+    Planner,
+    SqlGenerator,
+    build_detail_query,
+    compile_plan,
+    parse_time_window,
+    plan_question,
+)
+from .retriever import RetrievalResult, Retriever, retrieve
+from .validator import SQLValidator, ValidationResult, validate_sql
+from .llm import LLMClient, LLMResponse, LLMUsage, build_client, cost_band_usd, extract_sql
+from .ablation import (
+    ARM_SPECS,
+    AblationRunner,
+    ArmResult,
+    build_schema_prompt,
+    render_ablation_markdown,
+    run_ablation,
+)
+
+__all__ = [
+    "ARM_SPECS",
+    "AblationRunner",
+    "ArmResult",
+    "CaseOutcome",
+    "ERROR",
+    "Evaluator",
+    "INTENTS",
+    "LLMClient",
+    "LLMResponse",
+    "LLMUsage",
+    "NLQueryEngine",
+    "NLResult",
+    "OK",
+    "PathResult",
+    "Plan",
+    "Planner",
+    "REJECTED",
+    "RetrievalResult",
+    "Retriever",
+    "SQLValidator",
+    "SchemaStuffedBaseline",
+    "SqlGenerator",
+    "StageTrace",
+    "ValidationResult",
+    "ask",
+    "build_detail_query",
+    "build_schema_prompt",
+    "build_client",
+    "cost_band_usd",
+    "extract_sql",
+    "compile_plan",
+    "detect_anchor",
+    "parse_time_window",
+    "plan_question",
+    "render_markdown",
+    "retrieve",
+    "rows_equal",
+    "run_ablation",
+    "run_eval",
+    "render_ablation_markdown",
+    "validate_sql",
+    "window_for",
+]

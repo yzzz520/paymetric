@@ -1,0 +1,39 @@
+metric: p95_latency_ms
+title: 支付耗时 P95
+domain: performance
+definition: 支付尝试耗时的 95 分位（毫秒），含失败交易的快速失败
+synonyms:
+  - 支付耗时
+  - 耗时p95
+  - p95耗时
+  - 响应时间
+  - 延迟p95
+  - p95 latency
+  - latency p95
+  - 95分位耗时
+grain:
+  - channel
+  - country
+  - card_scheme
+  - amount_bucket
+source: v_sem_payment
+time_column: event_date
+filters:
+  exclude:
+    - "latency_ms IS NULL"
+    - "latency_ms <= 0"
+kind: percentile
+percentile:
+  column: latency_ms
+  p: 0.95
+unit: ms
+value_format: "0"
+owner: sre-payment
+version: 2
+changelog:
+  - version: 1
+    date: "2026-10-06"
+    note: 首版用平均耗时，被大额交易拉偏
+  - version: 2
+    date: "2026-11-18"
+    note: 改为 p95 分位，按分组内排序取秩，与 SLO 口径一致

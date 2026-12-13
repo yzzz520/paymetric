@@ -1,0 +1,380 @@
+# =============================================================================
+# paymetric · local stack
+# -----------------------------------------------------------------------------
+# Profiles
+#   (default)  postgres(pgvector) + minio + minio-init   -> API dev backend
+#   full       + kafka(KRaft) + iceberg-rest + spark      -> streaming chain
+#   tools      seed / backfill / eval / metrics runner (one-shot containers)
+#   doris      FE+BE query engine, folded into `full` for the dashboard tier
+#
+# Usage
+#   docker compose config                       # validate without pulling
+#   docker compose up -d postgres minio minio-init
+#   docker compose --profile full up -d         # needs ~8 GB free RAM
+#   docker compose --profile tools run --rm paymetric-seed
+#
+# Every credential comes from .env (see .env.example). Nothing is hard-coded.
+# Resource notes: the `full` profile (Kafka + Spark + Iceberg + Doris) wants
+# >= 8 GB; Doris alone reserves >= 4 GB per BE.
+# =============================================================================
+name: paymetric
+
+x-paymetric-common: &paymetric-common
+  env_file:
+    - path: .env
+      required: false
+  restart: unless-stopped
+  networks:
+    - paymetric-net
+
+x-spark-packages: &spark-packages >-
+  org.apache.spark:spark-sql-kafka-0-10_2.12:3.5.6,
+  org.apache.iceberg:iceberg-spark-runtime-3.5_2.12:1.5.2,
+  org.apache.iceberg:iceberg-aws-bundle:1.5.2,
+  org.apache.hadoop:hadoop-aws:3.3.4
+
+services:
+  # ---------------------------------------------------------------------------
+  # OLTP / metadata store for the API and the local warehouse
+  # ---------------------------------------------------------------------------
+  postgres:
+    <<: *paymetric-common
+    image: pgvector/pgvector:pg16
+    container_name: paymetric-postgres
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-paymetric}
+      POSTGRES_USER: ${POSTGRES_USER:-paymetric}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-paymetric}
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-paymetric} -d ${POSTGRES_DB:-paymetric}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 15s
+
+  # ---------------------------------------------------------------------------
+  # Object storage for the lake (Iceberg warehouse root = s3://warehouse/)
+  # ---------------------------------------------------------------------------
+  minio:
+    <<: *paymetric-common
+    image: minio/minio:RELEASE.2024-12-18T13-15-44Z
+    container_name: paymetric-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-paymetric}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-paymetric123}
+    ports:
+      - "${MINIO_API_PORT:-9000}:9000"
+      - "${MINIO_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - minio-data:/data
+    healthcheck:
+      # the minio server image does not ship `mc`; probe the S3 port instead
+      test: ["CMD-SHELL", "timeout 3 bash -c '</dev/tcp/127.0.0.1/9000' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+
+  # Bucket bootstrap needs `minio/mc`, which is not pullable in this environment.
+  # It is therefore an OPT-IN service: `docker compose --profile full --profile init up`
+  # (or create the bucket by hand, see README "MinIO 初始化"). Keeping it out of the
+  # `full` profile is what lets `--profile full up` work without that image.
+  minio-init:
+    <<: *paymetric-common
+    profiles: ["init"]
+    image: minio/mc:RELEASE.2024-11-21T17-21-54Z
+    container_name: paymetric-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    environment:
+      MINIO_ROOT_USER: ${MINIO_ROOT_USER:-paymetric}
+      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD:-paymetric123}
+      MINIO_BUCKET: ${MINIO_BUCKET:-warehouse}
+    entrypoint:
+      - /bin/sh
+      - -c
+      - >
+        mc alias set local http://minio:9000 "$$MINIO_ROOT_USER" "$$MINIO_ROOT_PASSWORD" &&
+        mc mb --ignore-existing "local/$$MINIO_BUCKET" &&
+        mc anonymous set none "local/$$MINIO_BUCKET" &&
+        echo "bucket ready: $$MINIO_BUCKET"
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # Streaming chain (profile: full)
+  # ---------------------------------------------------------------------------
+  kafka:
+    <<: *paymetric-common
+    image: apache/kafka:3.8.1
+    container_name: paymetric-kafka
+    profiles: ["full"]
+    ports:
+      - "${KAFKA_PORT:-9092}:9092"
+    environment:
+      # KRaft, single node: broker and controller in one process
+      KAFKA_NODE_ID: 1
+      KAFKA_PROCESS_ROLES: broker,controller
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT
+      KAFKA_CONTROLLER_QUORUM_VOTERS: 1@kafka:9093
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_LOG_RETENTION_HOURS: 24
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/kafka/bin/kafka-topics.sh --bootstrap-server localhost:9092 --list >/dev/null 2>&1"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 25s
+    volumes:
+      - kafka-data:/var/lib/kafka/data
+
+  kafka-init:
+    <<: *paymetric-common
+    image: apache/kafka:3.8.1
+    container_name: paymetric-kafka-init
+    profiles: ["full"]
+    depends_on:
+      kafka:
+        condition: service_healthy
+    restart: "no"
+    entrypoint:
+      - /bin/bash
+      - -c
+      - >
+        for topic in "$${KAFKA_TOPIC_PAYMENT}" "$${KAFKA_TOPIC_REFUND}"; do
+          /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092
+            --create --if-not-exists --topic "$$topic"
+            --partitions "$${KAFKA_PARTITIONS:-3}" --replication-factor 1;
+        done &&
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server kafka:9092 --list
+
+  iceberg-postgres:
+    <<: *paymetric-common
+    image: postgres:16-alpine
+    container_name: paymetric-iceberg-postgres
+    profiles: ["full", "tools"]
+    environment:
+      POSTGRES_DB: ${ICEBERG_POSTGRES_DB:-iceberg}
+      POSTGRES_USER: ${ICEBERG_POSTGRES_USER:-iceberg}
+      POSTGRES_PASSWORD: ${ICEBERG_POSTGRES_PASSWORD:-iceberg}
+    volumes:
+      - iceberg-pg-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${ICEBERG_POSTGRES_USER:-iceberg} -d ${ICEBERG_POSTGRES_DB:-iceberg}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  iceberg-rest:
+    <<: *paymetric-common
+    image: tabulario/iceberg-rest:1.6.0
+    container_name: paymetric-iceberg-rest
+    # also in `tools`: the backfill job is a tools-profile service that needs the
+    # catalog, and Compose refuses a depends_on target excluded by profile
+    profiles: ["full", "tools"]
+    depends_on:
+      # minio-init is opt-in (profile "init"); the catalog only needs it when the
+      # warehouse bucket has not been created yet, so it is not a hard dependency
+      iceberg-postgres:
+        condition: service_healthy
+    ports:
+      - "${ICEBERG_REST_PORT:-8181}:8181"
+    environment:
+      CATALOG_URI: jdbc:postgresql://iceberg-postgres:5432/${ICEBERG_POSTGRES_DB:-iceberg}
+      CATALOG_JDBC_USER: ${ICEBERG_POSTGRES_USER:-iceberg}
+      CATALOG_JDBC_PASSWORD: ${ICEBERG_POSTGRES_PASSWORD:-iceberg}
+      CATALOG_WAREHOUSE: s3://${MINIO_BUCKET:-warehouse}/
+      CATALOG_IO__IMPL: org.apache.iceberg.aws.s3.S3FileIO
+      CATALOG_S3_ENDPOINT: http://minio:9000
+      CATALOG_S3_PATH__STYLE__ACCESS: "true"
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-paymetric}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-paymetric123}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+
+  spark:
+    <<: *paymetric-common
+    image: bitnami/spark:3.5
+    container_name: paymetric-spark
+    profiles: ["full"]
+    depends_on:
+      kafka-init:
+        condition: service_completed_successfully
+      iceberg-rest:
+        condition: service_started
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-paymetric}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-paymetric123}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      KAFKA_TOPIC_PAYMENT: ${KAFKA_TOPIC_PAYMENT:-payment.attempt.v1}
+      ICEBERG_CATALOG_URI: http://iceberg-rest:8181
+      SPARK_MODE: client
+    volumes:
+      - ./spark_jobs:/opt/bitnami/spark/jobs:ro
+      - ./src:/opt/bitnami/spark/src:ro
+    command:
+      - /opt/bitnami/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --packages
+      - *spark-packages
+      - /opt/bitnami/spark/jobs/stream_payment_to_iceberg.py
+
+  # ---------------------------------------------------------------------------
+  # Serving + one-shot tools
+  # ---------------------------------------------------------------------------
+  api:
+    <<: *paymetric-common
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: paymetric:local
+    container_name: paymetric-api
+    ports:
+      - "${API_PORT:-8000}:8000"
+    volumes:
+      - app-data:/app/data
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  paymetric-seed:
+    <<: *paymetric-common
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: paymetric:local
+    container_name: paymetric-seed
+    profiles: ["tools"]
+    command: ["python", "-m", "paymetric.cli", "build", "--events", "${SEED_EVENTS:-20000}", "--days", "${SEED_DAYS:-14}"]
+    volumes:
+      - app-data:/app/data
+    restart: "no"
+
+  paymetric-eval:
+    <<: *paymetric-common
+    build:
+      context: .
+      dockerfile: Dockerfile
+    image: paymetric:local
+    container_name: paymetric-eval
+    profiles: ["tools"]
+    command: ["python", "-m", "paymetric.cli", "eval"]
+    volumes:
+      - app-data:/app/data
+    restart: "no"
+
+  paymetric-backfill:
+    <<: *paymetric-common
+    image: bitnami/spark:3.5
+    container_name: paymetric-backfill
+    profiles: ["tools"]
+    depends_on:
+      iceberg-rest:
+        condition: service_started
+    environment:
+      AWS_ACCESS_KEY_ID: ${MINIO_ROOT_USER:-paymetric}
+      AWS_SECRET_ACCESS_KEY: ${MINIO_ROOT_PASSWORD:-paymetric123}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      ICEBERG_CATALOG_URI: http://iceberg-rest:8181
+      BACKFILL_INPUT: /opt/bitnami/spark/seed/payment_sample.jsonl
+    volumes:
+      - ./spark_jobs:/opt/bitnami/spark/jobs:ro
+      - ./src:/opt/bitnami/spark/src:ro
+      - app-data:/opt/bitnami/spark/seed:ro
+    command:
+      - /opt/bitnami/spark/bin/spark-submit
+      - --master
+      - local[2]
+      - --packages
+      - *spark-packages
+      - /opt/bitnami/spark/jobs/backfill.py
+    restart: "no"
+
+  # ---------------------------------------------------------------------------
+  # Doris (single node FE + BE). >= 4 GB RAM for the BE alone.
+  # ---------------------------------------------------------------------------
+  doris-fe:
+    <<: *paymetric-common
+    image: apache/doris:2.1.7-fe-x86_64
+    container_name: paymetric-doris-fe
+    profiles: ["full", "doris"]
+    environment:
+      FE_SERVERS: fe1:172.20.80.2:9010
+      FE_ID: fe1
+    ports:
+      - "${DORIS_HTTP_PORT:-8030}:8030"
+      - "${DORIS_QUERY_PORT:-9030}:9030"
+    volumes:
+      - doris-fe-meta:/opt/apache-doris/fe/doris-meta
+      - doris-fe-log:/opt/apache-doris/fe/log
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8030/api/bootstrap || exit 1"]
+      interval: 15s
+      timeout: 10s
+      retries: 20
+      start_period: 60s
+
+  doris-be:
+    <<: *paymetric-common
+    image: apache/doris:2.1.7-be-x86_64
+    container_name: paymetric-doris-be
+    profiles: ["full", "doris"]
+    depends_on:
+      doris-fe:
+        condition: service_healthy
+    environment:
+      FE_SERVERS: fe1:172.20.80.2:9010
+      BE_ADDR: be1:172.20.80.3:9050
+    volumes:
+      - doris-be-storage:/opt/apache-doris/be/storage
+      - doris-be-log:/opt/apache-doris/be/log
+    ulimits:
+      nofile:
+        soft: 65536
+        hard: 65536
+      memlock:
+        soft: -1
+        hard: -1
+
+volumes:
+  pg-data:
+  minio-data:
+  kafka-data:
+  iceberg-pg-data:
+  app-data:
+  doris-fe-meta:
+  doris-fe-log:
+  doris-be-storage:
+  doris-be-log:
+
+networks:
+  paymetric-net:
+    name: paymetric-net
+    driver: bridge
+    ipam:
+      config:
+        - subnet: 172.20.80.0/24

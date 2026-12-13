@@ -1,0 +1,36 @@
+metric: channel_cost_rate
+title: 渠道成本率
+domain: cost
+definition: 渠道手续费合计 / 结算金额合计（仅统计已出结果的成功与失败交易，PENDING 不计成本）
+synonyms:
+  - 渠道成本率
+  - 成本率
+  - 手续费率
+  - channel cost rate
+  - cost rate
+  - 费率
+grain:
+  - channel
+  - channel_type
+  - country
+  - merchant_id
+source: v_sem_payment
+time_column: event_date
+filters:
+  exclude:
+    - "status = 'PENDING'"
+    - "amount_usd <= 0"
+kind: ratio
+numerator: "SUM(cost_usd)"
+denominator: "SUM(amount_usd)"
+unit: ratio
+value_format: "0.000000"
+owner: finance-payment
+version: 2
+changelog:
+  - version: 1
+    date: "2026-09-22"
+    note: 首版按当前 dim_channel 费率计算
+  - version: 2
+    date: "2026-11-30"
+    note: 改为 SCD2 as-of 取费率，历史月份不再被新签费率改写

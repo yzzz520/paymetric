@@ -1,0 +1,36 @@
+metric: merchant_arpu
+title: 商户 ARPU
+domain: commercial
+definition: 商户净收入合计 / 活跃商户数（按日活跃商户口径，USD）
+synonyms:
+  - 商户arpu
+  - arpu
+  - 单商户收入
+  - 户均收入
+  - merchant arpu
+  - 每商户收入
+grain:
+  - merchant_id
+  - industry
+  - country
+  - channel
+source: v_sem_payment
+time_column: event_date
+filters:
+  exclude:
+    - "is_internal = 1"
+    - "status = 'PENDING'"
+kind: ratio
+numerator: "SUM(net_revenue_usd)"
+denominator: "COUNT(DISTINCT merchant_id)"
+unit: usd
+value_format: "0.0000"
+owner: commercial-payment
+version: 2
+changelog:
+  - version: 1
+    date: "2026-10-10"
+    note: 首版，分子用交易金额而非净收入
+  - version: 2
+    date: "2026-11-22"
+    note: 分子改为成交金额 × 商户费率（dim_merchant as-of），与商务结算口径一致

@@ -1,0 +1,30 @@
+metric: recon_diff_rate
+title: 对账差异率
+domain: settlement
+definition: 与渠道结算文件存在金额差异的支付笔数 / 参与对账的支付笔数
+synonyms:
+  - 对账差异率
+  - 对账差异
+  - 差异率
+  - recon diff rate
+  - recon rate
+grain:
+  - channel
+  - country
+  - merchant_id
+source: v_sem_payment
+time_column: event_date
+filters:
+  exclude:
+    - "status = 'PENDING'"
+kind: ratio
+numerator: "SUM(has_recon_diff)"
+denominator: "COUNT(*)"
+unit: ratio
+value_format: "0.0000"
+owner: finance-payment
+version: 1
+changelog:
+  - version: 1
+    date: "2026-10-02"
+    note: 首版，差异按 attempt 粒度去重后计数

@@ -1,0 +1,43 @@
+{
+ "meta": {
+  "version": 2,
+  "count": 32,
+  "grading": "a hit requires the retrieved chunk's path AND a heading substring match; multiple expected entries are any-of",
+  "types": ["market", "metric", "runbook", "pattern", "glossary", "faq", "incident", "catalog"],
+  "note": "queries are deliberately specific: a query whose answer spans most of a document cannot discriminate between retrieval methods and is excluded"
+ },
+ "cases": [
+  {"query": "巴西卡渠道的常见失败码有哪些", "expected_chunks": ["channel_brazil.md > 常见失败码"], "type": "market"},
+  {"query": "巴西本地钱包 Pix 有什么特点", "expected_chunks": ["channel_brazil.md > 本地钱包：Pix"], "type": "market"},
+  {"query": "巴西分期文化对拒付有什么影响", "expected_chunks": ["channel_brazil.md > 市场概况"], "type": "market"},
+  {"query": "巴西的成功率基线是多少", "expected_chunks": ["channel_brazil.md > 成功率基线"], "type": "market"},
+  {"query": "印度 UPI 为什么会出现通道超时", "expected_chunks": ["channel_india.md > UPI 与本地钱包"], "type": "market"},
+  {"query": "印度为什么强制 2FA", "expected_chunks": ["channel_india.md > 监管要求"], "type": "market"},
+  {"query": "印度和巴西在失败原因上有什么区别", "expected_chunks": ["channel_india.md > 与巴西的对比"], "type": "market"},
+  {"query": "支付成功率的分子分母怎么定义", "expected_chunks": ["metric_pay_success_rate.md > 定义"], "type": "metric"},
+  {"query": "为什么 PENDING 要计入成功率分母", "expected_chunks": ["metric_pay_success_rate.md > 为什么 PENDING 计入分母"], "type": "metric"},
+  {"query": "3DS 挑战未完成算不算授权失败", "expected_chunks": ["metric_pay_success_rate.md > 为什么不排除 3DS 挑战未完成"], "type": "metric"},
+  {"query": "支付成功率排除了哪些商户", "expected_chunks": ["metric_pay_success_rate.md > 排除项"], "type": "metric"},
+  {"query": "渠道成本率的费率由哪几部分构成", "expected_chunks": ["metric_channel_cost.md > 费率构成"], "type": "metric"},
+  {"query": "成本率为什么必须用 amount_usd 换算", "expected_chunks": ["metric_channel_cost.md > 汇率换算"], "type": "metric"},
+  {"query": "渠道费率变更会不会改写历史成本率", "expected_chunks": ["metric_channel_cost.md > SCD2 与费率变更"], "type": "metric"},
+  {"query": "对账差异的容差是多少", "expected_chunks": ["metric_recon_diff.md > 定义"], "type": "metric"},
+  {"query": "对账差异按 settle_date 还是 event_date 统计", "expected_chunks": ["metric_recon_diff.md > T+1 对账流程"], "type": "metric"},
+  {"query": "对账差异原因里汇率差占多少", "expected_chunks": ["metric_recon_diff.md > 常见差异原因分类"], "type": "metric"},
+  {"query": "成功率告警的阈值和最小样本量", "expected_chunks": ["runbook_slo.md > 告警阈值"], "type": "runbook"},
+  {"query": "告警之后的标准处置步骤", "expected_chunks": ["runbook_slo.md > 告警后的标准动作"], "type": "runbook"},
+  {"query": "降级预案有哪几级", "expected_chunks": ["runbook_slo.md > 降级预案"], "type": "runbook"},
+  {"query": "回溯重跑要覆盖哪些分区", "expected_chunks": ["runbook_backfill.md > 分区覆盖规则"], "type": "runbook"},
+  {"query": "回溯时 DIM 只跑一半会怎样", "expected_chunks": ["runbook_backfill.md > 常见坑", "runbook_backfill.md > 幂等注意事项"], "type": "runbook"},
+  {"query": "同环比 SQL 上一周期怎么取", "expected_chunks": ["sql_patterns.md > 同环比"], "type": "pattern"},
+  {"query": "没有 percentile 函数怎么算 p95", "expected_chunks": ["sql_patterns.md > 分位数"], "type": "pattern"},
+  {"query": "金额段排序为什么会排错", "expected_chunks": ["sql_patterns.md > 金额段分布"], "type": "pattern"},
+  {"query": "明细查询为什么要带 attempt_id 排序", "expected_chunks": ["sql_patterns.md > 明细查询"], "type": "pattern"},
+  {"query": "授权和请款的区别", "expected_chunks": ["glossary.md > 授权", "glossary.md > 请款"], "type": "glossary"},
+  {"query": "拒付和退款有什么不一样", "expected_chunks": ["glossary.md > 拒付", "glossary.md > 退款"], "type": "glossary"},
+  {"query": "fx_rate 的定义方向", "expected_chunks": ["glossary.md > FX 汇率"], "type": "glossary"},
+  {"query": "为什么看板成功率比指标高", "expected_chunks": ["faq_metric_conflict.md > 4. 用的表不同"], "type": "faq"},
+  {"query": "两个团队数字不一样怎么快速排查", "expected_chunks": ["faq_metric_conflict.md > 快速排查顺序"], "type": "faq"},
+  {"query": "2026 年 11 月事故里耗时是升还是降", "expected_chunks": ["incident_2026_11.md > 定位过程"], "type": "incident"}
+ ]
+}

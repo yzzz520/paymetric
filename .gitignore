@@ -1,0 +1,58 @@
+# ---- python ---------------------------------------------------------------
+.venv/
+venv/
+.uvcache/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.python-version
+
+# ---- local state ----------------------------------------------------------
+.env
+.env.local
+data/
+var/
+*.db
+*.sqlite
+*.sqlite3
+*.db-wal
+*.db-shm
+
+# ---- tests / tooling ------------------------------------------------------
+.pytest_cache/
+pytest-of-*/
+.coverage
+coverage.xml
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# ---- spark ----------------------------------------------------------------
+spark-warehouse/
+metastore_db/
+derby.log
+*.log
+logs/
+
+# ---- editors / OS ---------------------------------------------------------
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+
+# ---- notebooks ------------------------------------------------------------
+.ipynb_checkpoints/
+
+# ---- ablation outputs (only the summary table is committed) ----
+evals/results/
+
+data/stream/
+
+# ---- runtime leftovers (spark JNI temp / harness path residue) ----
+tmp*/
+UsersYDocuments*/
+spark-warehouse/
+.tmp/
+

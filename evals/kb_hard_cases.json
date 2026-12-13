@@ -1,0 +1,261 @@
+{
+ "meta": {
+  "version": 1,
+  "count": 12,
+  "scope": "词表不可枚举的 12 题，独立成表，不并入 text2sql_cases.json",
+  "arms": [
+   "D-static",
+   "D-sparse",
+   "D-dense",
+   "D-hybrid"
+  ],
+  "grading": "result-set equivalence (strict), same comparator as the 63-case set",
+  "note": "期望为「四臂都可能失败」的题也在内；逐题结论见表，不做事后剔除"
+ },
+ "cases": [
+  {
+   "id": "h01",
+   "question": "巴西的即时支付成功率是多少（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "corpus 说 Pix 是即时支付系统；词表里没有「即时支付」",
+   "expected_metric": "pay_success_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [
+    "country = 'BR'",
+    "channel = 'local_wallet'"
+   ],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (merchant_id LIKE 'TEST%') AND country = 'BR' AND channel = 'local_wallet'"
+  },
+  {
+   "id": "h02",
+   "question": "巴西央行主导的支付方式成功率（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "同上，换一种说法（央行主导）",
+   "expected_metric": "pay_success_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [
+    "country = 'BR'",
+    "channel = 'local_wallet'"
+   ],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (merchant_id LIKE 'TEST%') AND country = 'BR' AND channel = 'local_wallet'"
+  },
+  {
+   "id": "h03",
+   "question": "Brazil Pix success rate last 7 days（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "英文；pix 与 Brazil 都在词表里 → 静态字典也应命中",
+   "expected_metric": "pay_success_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [
+    "country = 'BR'",
+    "channel = 'local_wallet'"
+   ],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (merchant_id LIKE 'TEST%') AND country = 'BR' AND channel = 'local_wallet'"
+  },
+  {
+   "id": "h04",
+   "question": "IN UPI auth pass rate last 7 days（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "英文；upi 在词表，IN 不在（只有「印度/india」） → 需要额外一步",
+   "expected_metric": "auth_pass_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [
+    "country = 'IN'",
+    "channel = 'local_wallet'"
+   ],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN fail_reason IS NULL OR fail_reason NOT IN ('AUTH_DECLINED', 'DO_NOT_HONOR', '3DS_FAILED') THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND country = 'IN' AND channel = 'local_wallet'"
+  },
+  {
+   "id": "h05",
+   "question": "巴西即时支付且金额十美元以下的成功率（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "两个条件：渠道同义改写 + 金额口语（非 <10 字面）",
+   "expected_metric": "pay_success_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [
+    "country = 'BR'",
+    "channel = 'local_wallet'",
+    "amount_bucket = '<10'"
+   ],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (merchant_id LIKE 'TEST%') AND country = 'BR' AND channel = 'local_wallet' AND amount_bucket = '<10'"
+  },
+  {
+   "id": "h06",
+   "question": "印度卡交易的分期拒付率（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "「分期」是词表别名（→card），印度在词表 → 静态字典应命中",
+   "expected_metric": "chargeback_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [
+    "country = 'IN'"
+   ],
+   "golden_sql": "SELECT CAST((SUM(is_chargeback)) AS REAL) / NULLIF((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (channel <> 'card') AND country = 'IN'"
+  },
+  {
+   "id": "h07",
+   "question": "那个印度国民支付系统的成功率（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "语料里没有「国民支付系统」这一说法 → 预期四臂全失败",
+   "expected_metric": "pay_success_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [
+    "country = 'IN'",
+    "channel = 'local_wallet'"
+   ],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (merchant_id LIKE 'TEST%') AND country = 'IN' AND channel = 'local_wallet'"
+  },
+  {
+   "id": "h08",
+   "question": "巴西那个实时到账的支付方式成功率（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "语料只有「结算接近实时」，没有「实时到账」逐字串",
+   "expected_metric": "pay_success_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [
+    "country = 'BR'",
+    "channel = 'local_wallet'"
+   ],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (merchant_id LIKE 'TEST%') AND country = 'BR' AND channel = 'local_wallet'"
+  },
+  {
+   "id": "h09",
+   "question": "最近7天成交率是多少（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "「成交率」不在 synonyms → planner 无法定位指标",
+   "expected_metric": "pay_success_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (merchant_id LIKE 'TEST%')"
+  },
+  {
+   "id": "h10",
+   "question": "上周的过单率（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "「过单率」不在 synonyms，且「上周」时间解析独立",
+   "expected_metric": "pay_success_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_week"
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (merchant_id LIKE 'TEST%')"
+  },
+  {
+   "id": "h11",
+   "question": "上周 Pix 咋样（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "口语；无线索词确定指标（只有渠道）",
+   "expected_metric": "pay_success_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [
+    "channel = 'local_wallet'"
+   ],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (merchant_id LIKE 'TEST%') AND channel = 'local_wallet'"
+  },
+  {
+   "id": "h12",
+   "question": "巴西钱包那边成功率咋样（用 0-1 之间的小数表示，不用百分比）",
+   "type": "kb_hard",
+   "difficulty": "hard",
+   "intent": "口语但含「钱包」「巴西」「成功率」→ 静态字典应命中",
+   "expected_metric": "pay_success_rate",
+   "expected_dims": [],
+   "expected_scale": "ratio",
+   "window": {
+    "kind": "last_n",
+    "n": 7
+   },
+   "granularity": null,
+   "expect": "answer",
+   "filters": [
+    "country = 'BR'",
+    "channel = 'local_wallet'"
+   ],
+   "golden_sql": "SELECT CAST((SUM(CASE WHEN status = 'SUCCESS' THEN 1 ELSE 0 END)) AS REAL) / NULLIF((COUNT(*)), 0) AS value FROM v_sem_payment WHERE event_date BETWEEN :p_start AND :p_end AND NOT (is_internal = 1) AND NOT (merchant_id LIKE 'TEST%') AND country = 'BR' AND channel = 'local_wallet'"
+  }
+ ]
+}
