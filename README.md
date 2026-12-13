@@ -1,5 +1,7 @@
 # paymetric
 
+![tests](https://github.com/yzzz520/paymetric/actions/workflows/ci.yml/badge.svg)
+
 **跨境支付实时数仓 · 指标语义层 · 自然语言取数平台**
 
 一句话：把「支付成功率为什么跌了」这个问题，从提需求排期变成一句话问出来，并且能定位到
